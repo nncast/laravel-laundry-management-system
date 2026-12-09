@@ -97,7 +97,9 @@ class PosController extends Controller
         $validated = $this->validateOrder($request);
 
         try {
-            $order = DB::transaction(fn () => $this->saveOrder($order, $validated));
+            // Under a row lock, as a payment is: two saves at once both read the same balance.
+            $order = DB::transaction(fn () => $this->saveOrder(
+                Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail(), $validated));
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {

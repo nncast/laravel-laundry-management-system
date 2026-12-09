@@ -208,28 +208,26 @@ class OrderController extends Controller
             'payment_method' => 'nullable|string|in:cash,card,transfer,other',
         ]);
 
-        if ($order->status === 'cancelled') {
-            return response()->json([
-                'success' => false,
-                'message' => __('Cannot add a payment to a cancelled order.'),
-            ], 422);
-        }
-
-        $balance = $order->balance;
-        if ($balance <= 0) {
-            return response()->json([
-                'success' => false,
-                'message' => __('This order is already fully paid.'),
-            ], 422);
-        }
-
-        // Record only what is owed; anything above that is change for the customer
-        $amount = min((float) $validated['amount'], $balance);
-        $change = round((float) $validated['amount'] - $amount, 2);
-
-        DB::transaction(function () use ($order, $amount, $validated) {
-            $order->addPayment($amount, $validated['payment_method'] ?? 'cash');
+        // The balance is read under a row lock: a double-clicked button sends two
+        // payments at once, and both used to see the same balance and both be recorded.
+        [$refusal, $change] = DB::transaction(function () use ($order, $validated) {
+            $locked = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'cancelled') {
+                return [__('Cannot add a payment to a cancelled order.'), 0];
+            }
+            $balance = $locked->balance;
+            if ($balance <= 0) {
+                return [__('This order is already fully paid.'), 0];
+            }
+            // Record only what is owed; anything above that is change for the customer
+            $amount = min((float) $validated['amount'], $balance);
+            $locked->addPayment($amount, $validated['payment_method'] ?? 'cash');
+            return [null, round((float) $validated['amount'] - $amount, 2)];
         });
+
+        if ($refusal !== null) {
+            return response()->json(['success' => false, 'message' => $refusal], 422);
+        }
 
         $order->refresh();
 
