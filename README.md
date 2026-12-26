@@ -275,6 +275,10 @@ php artisan test
 
 Contributions are welcome. Fork the repository, work on a branch from `main`, and open a pull request describing what changed and why. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style, and [AUTHORS.md](AUTHORS.md) for the people who built it.
 
+## License
+
+Soap Opera is released under the [MIT License](LICENSE) by its five authors (see [AUTHORS.md](AUTHORS.md)). You may use, change and share it, including for a real shop, as long as you keep the license notice.
+
 ## Security
 
 Please don't report vulnerabilities in public issues. Use the repository's **Security → Report a vulnerability** tab instead. See [SECURITY.md](SECURITY.md) for details.
